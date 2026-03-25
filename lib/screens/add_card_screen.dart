@@ -59,7 +59,7 @@ class _AddCardScreenState extends State<AddCardScreen> {
                     child: Text(
                       _expirationDate == null 
                           ? 'No expiration date selected' 
-                          : 'Expires: \${DateFormat('MMM dd, yyyy').format(_expirationDate!)}',
+                          : 'Expires: \${DateFormat("MMM dd, yyyy").format(_expirationDate!)}',
                     ),
                   ),
                   TextButton(
@@ -75,7 +75,8 @@ class _AddCardScreenState extends State<AddCardScreen> {
                     _formKey.currentState!.save();
                     await Provider.of<CardProvider>(context, listen: false)
                         .addCard(_providerName, _cardNumber, _expirationDate);
-                    if (mounted) Navigator.pop(context);
+                    if (!context.mounted) return;
+                  Navigator.pop(context);
                   }
                 },
                 child: const Text('Save Card'),

@@ -9,7 +9,7 @@ class NotificationService {
     try {
       const AndroidInitializationSettings androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
       const InitializationSettings initSettings = InitializationSettings(android: androidSettings);
-      await _notificationsPlugin.initialize(initSettings);
+      await _notificationsPlugin.initialize(settings: initSettings);
     } catch (e) {
       debugPrint("Notification init failed: \$e");
     }
@@ -27,10 +27,10 @@ class NotificationService {
       const NotificationDetails details = NotificationDetails(android: androidDetails);
       
       await _notificationsPlugin.show(
-        0,
-        title,
-        body,
-        details,
+        id: 0,
+        title: title,
+        body: body,
+        notificationDetails: details,
       );
     } catch (e) {
        debugPrint("Notification failed: \$e");

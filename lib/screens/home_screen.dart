@@ -60,7 +60,7 @@ class HomeScreen extends StatelessWidget {
                   title: Text(card.providerName, style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text(
                     expiry != null 
-                        ? 'Expires: \${DateFormat('MMM dd, yyyy').format(expiry)}' 
+                        ? 'Expires: \${DateFormat("MMM dd, yyyy").format(expiry)}' 
                         : 'No Expiry',
                     style: TextStyle(
                       color: expiry != null && expiry.isBefore(DateTime.now()) ? Colors.red : Colors.grey[700]

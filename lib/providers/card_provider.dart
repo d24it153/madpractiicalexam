@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/loyalty_card.dart';
-import '../services/db_helper.dart';
 import '../services/encryption_service.dart';
 import '../services/notification_service.dart';
-import '../services/sync_service.dart';
 
 class CardProvider with ChangeNotifier {
   List<LoyaltyCard> _cards = [];
@@ -13,24 +11,22 @@ class CardProvider with ChangeNotifier {
   bool get isLoading => _isLoading;
 
   Future<void> loadCards() async {
-    _isLoading = true;
-    notifyListeners();
-
-    _cards = await DatabaseHelper.instance.readAllCards();
-
+    // Pure frontend: data is just kept in memory.
     _isLoading = false;
     notifyListeners();
   }
 
   Future<void> addCard(String providerName, String cardNumber, DateTime? expirationDate) async {
     final encryptedNumber = EncryptionService.encrypt(cardNumber);
+    
     final card = LoyaltyCard(
+      id: DateTime.now().millisecondsSinceEpoch, // generate random ID
       providerName: providerName,
       encryptedCardNumber: encryptedNumber,
       expirationDate: expirationDate,
     );
-    final newCard = await DatabaseHelper.instance.create(card);
-    _cards.add(newCard);
+    
+    _cards.add(card);
     notifyListeners();
     
     await NotificationService.showNotification(
@@ -43,16 +39,30 @@ class CardProvider with ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     
-    await SyncService.syncCards();
-    await loadCards(); // Reload to get updated sync status
+    // Pure frontend: mock a 2-second cloud sync delay
+    await Future.delayed(const Duration(seconds: 2));
+    
+    // Mark them all as synced
+    for (int i = 0; i < _cards.length; i++) {
+        _cards[i] = LoyaltyCard(
+          id: _cards[i].id,
+          providerName: _cards[i].providerName,
+          encryptedCardNumber: _cards[i].encryptedCardNumber,
+          expirationDate: _cards[i].expirationDate,
+          points: _cards[i].points,
+          isSynced: true,
+        );
+    }
+    
+    _isLoading = false;
+    notifyListeners();
   }
 
   Future<void> deleteCard(int id) async {
-    await DatabaseHelper.instance.delete(id);
     _cards.removeWhere((card) => card.id == id);
     notifyListeners();
   }
-  
+
   String decryptCardNumber(String encryptedCardNumber) {
      return EncryptionService.decrypt(encryptedCardNumber);
   }

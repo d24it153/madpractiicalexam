@@ -1,105 +1,79 @@
-import 'package:sqflite/sqflite.dart';
-import 'package:path/path.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/loyalty_card.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
 
-  static Database? _database;
-
   DatabaseHelper._init();
 
-  Future<Database> get database async {
-    if (_database != null) return _database!;
-    _database = await _initDB('loyalty_cards.db');
-    return _database!;
-  }
-
-  Future<Database> _initDB(String filePath) async {
-    final dbPath = await getDatabasesPath();
-    final path = join(dbPath, filePath);
-
-    return await openDatabase(
-      path,
-      version: 1,
-      onCreate: _createDB,
-    );
-  }
-
-  Future _createDB(Database db, int version) async {
-    const idType = 'INTEGER PRIMARY KEY AUTOINCREMENT';
-    const textType = 'TEXT NOT NULL';
-    const integerType = 'INTEGER NOT NULL';
-    const nullableTextType = 'TEXT';
-
-    await db.execute('''
-CREATE TABLE cards (
-  id \$idType,
-  providerName \$textType,
-  encryptedCardNumber \$textType,
-  expirationDate \$nullableTextType,
-  points \$integerType,
-  isSynced \$integerType
-  )
-''');
-  }
-
   Future<LoyaltyCard> create(LoyaltyCard card) async {
-    final db = await instance.database;
-    final id = await db.insert('cards', card.toMap());
-    return LoyaltyCard(
-      id: id,
+    final prefs = await SharedPreferences.getInstance();
+    final cards = await readAllCards();
+    
+    // Auto increment ID
+    int nextId = 1;
+    if (cards.isNotEmpty) {
+      nextId = cards.map((c) => c.id ?? 0).reduce((a, b) => a > b ? a : b) + 1;
+    }
+    
+    final newCard = LoyaltyCard(
+      id: nextId,
       providerName: card.providerName,
       encryptedCardNumber: card.encryptedCardNumber,
       expirationDate: card.expirationDate,
       points: card.points,
       isSynced: card.isSynced,
     );
+    
+    cards.add(newCard);
+    
+    List<String> jsonList = cards.map((c) => jsonEncode(c.toMap())).toList();
+    await prefs.setStringList('cards_db', jsonList);
+    
+    return newCard;
   }
 
   Future<LoyaltyCard> readCard(int id) async {
-    final db = await instance.database;
-    final maps = await db.query(
-      'cards',
-      columns: ['id', 'providerName', 'encryptedCardNumber', 'expirationDate', 'points', 'isSynced'],
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-
-    if (maps.isNotEmpty) {
-      return LoyaltyCard.fromMap(maps.first);
-    } else {
-      throw Exception('ID \$id not found');
-    }
+    final cards = await readAllCards();
+    return cards.firstWhere((c) => c.id == id, orElse: () => throw Exception('ID \$id not found'));
   }
 
   Future<List<LoyaltyCard>> readAllCards() async {
-    final db = await instance.database;
-    final result = await db.query('cards');
-    return result.map((json) => LoyaltyCard.fromMap(json)).toList();
+    final prefs = await SharedPreferences.getInstance();
+    final List<String>? jsonList = prefs.getStringList('cards_db');
+    
+    if (jsonList == null) return [];
+    
+    return jsonList.map((jsonStr) => LoyaltyCard.fromMap(jsonDecode(jsonStr))).toList();
   }
 
   Future<int> update(LoyaltyCard card) async {
-    final db = await instance.database;
-    return db.update(
-      'cards',
-      card.toMap(),
-      where: 'id = ?',
-      whereArgs: [card.id],
-    );
+    final prefs = await SharedPreferences.getInstance();
+    final cards = await readAllCards();
+    
+    final index = cards.indexWhere((c) => c.id == card.id);
+    if (index != -1) {
+      cards[index] = card;
+      List<String> jsonList = cards.map((c) => jsonEncode(c.toMap())).toList();
+      await prefs.setStringList('cards_db', jsonList);
+      return 1;
+    }
+    return 0;
   }
 
   Future<int> delete(int id) async {
-    final db = await instance.database;
-    return await db.delete(
-      'cards',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    final prefs = await SharedPreferences.getInstance();
+    final cards = await readAllCards();
+    
+    cards.removeWhere((c) => c.id == id);
+    List<String> jsonList = cards.map((c) => jsonEncode(c.toMap())).toList();
+    await prefs.setStringList('cards_db', jsonList);
+    
+    return 1;
   }
 
   Future close() async {
-    final db = await instance.database;
-    db.close();
+    // No-op for SharedPreferences
   }
 }
