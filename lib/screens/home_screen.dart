@@ -16,10 +16,16 @@ class HomeScreen extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.sync),
-            onPressed: () {
+            onPressed: () async {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Syncing with cloud backend... (Mock)')),
               );
+              await Provider.of<CardProvider>(context, listen: false).syncData();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Sync complete!')),
+                );
+              }
             },
           )
         ],

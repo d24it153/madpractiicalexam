@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../models/loyalty_card.dart';
 import '../services/db_helper.dart';
 import '../services/encryption_service.dart';
+import '../services/notification_service.dart';
+import '../services/sync_service.dart';
 
 class CardProvider with ChangeNotifier {
   List<LoyaltyCard> _cards = [];
@@ -30,6 +32,19 @@ class CardProvider with ChangeNotifier {
     final newCard = await DatabaseHelper.instance.create(card);
     _cards.add(newCard);
     notifyListeners();
+    
+    await NotificationService.showNotification(
+      title: 'Card Added',
+      body: '\${providerName} card was successfully added!',
+    );
+  }
+
+  Future<void> syncData() async {
+    _isLoading = true;
+    notifyListeners();
+    
+    await SyncService.syncCards();
+    await loadCards(); // Reload to get updated sync status
   }
 
   Future<void> deleteCard(int id) async {
